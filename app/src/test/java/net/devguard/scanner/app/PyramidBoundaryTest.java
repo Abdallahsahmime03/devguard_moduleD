@@ -17,14 +17,14 @@ class PyramidBoundaryTest {
     void webLayerUsesOnlyPublishedServiceContract() {
         noClasses().that().resideInAPackage("..ws.rest..")
                 .should().dependOnClassesThat().resideInAnyPackage(
-                        "..service.impl..", "..dal.api..", "..dal.jpa..", "..dal.clair..", "..dal.messaging..")
+                        "..service.impl..", "..dal.api..", "..dal.jpa..", "..dal.trivy..", "..dal.messaging..")
                 .check(classes);
     }
 
     @Test
     void serviceImplementationDoesNotKnowStorageImplementation() {
         noClasses().that().resideInAPackage("..service.impl..")
-                .should().dependOnClassesThat().resideInAnyPackage("..dal.jpa..", "..dal.clair..", "..dal.messaging..")
+                .should().dependOnClassesThat().resideInAnyPackage("..dal.jpa..", "..dal.trivy..", "..dal.messaging..")
                 .check(classes);
     }
 
@@ -32,17 +32,17 @@ class PyramidBoundaryTest {
     void sharedContractsDoNotDependOnImplementations() {
         noClasses().that().resideInAnyPackage("..infra..", "..service.api..", "..dal.api..")
                 .should().dependOnClassesThat().resideInAnyPackage(
-                        "..service.impl..", "..dal.jpa..", "..dal.clair..", "..dal.messaging..", "..ws.rest..")
+                        "..service.impl..", "..dal.jpa..", "..dal.trivy..", "..dal.messaging..", "..ws.rest..")
                 .check(classes);
     }
 
     @Test
     void adaptersAreOnlyWiredThroughTheApp() {
-        // Adapter modules (dal-clair, dal-messaging) are referenced by the
+        // Adapter modules (dal-trivy, dal-messaging) are referenced by the
         // application assembly only; business and contract code never
         // depends on a concrete adapter.
         noClasses().that().resideInAnyPackage("..service.impl..", "..service.api..", "..ws.rest..")
-                .should().dependOnClassesThat().resideInAnyPackage("..dal.clair..", "..dal.messaging..")
+                .should().dependOnClassesThat().resideInAnyPackage("..dal.trivy..", "..dal.messaging..")
                 .check(classes);
     }
 

@@ -5,13 +5,13 @@ Backend implementation of **Module D** of the DevGuard platform, built on the
 (reusable skeleton derived from `skeleton-module`).
 
 Module D receives Docker image scan requests, analyzes the images with
-**Clair** (or an offline stub), identifies vulnerable components and known
+**Trivy** (or an offline stub), identifies vulnerable components and known
 CVEs with their severity, and keeps the results available for consultation.
 
 ## Responsibilities
 
 1. Receive scan requests for Docker images (REST, or Kafka from Module A).
-2. Analyze the images through the Clair scanner adapter.
+2. Analyze the images through the Trivy scanner adapter.
 3. Identify the vulnerable components and dependencies.
 4. Detect known vulnerabilities and their severity (Critical, High, Medium, Low).
 5. Expose the technical details of each vulnerability.
@@ -25,7 +25,7 @@ CVEs with their severity, and keeps the results available for consultation.
 | `infra` | Shared domain model: `ScanJob`, `Vulnerability`, `ScanSummary`, enums, DTOs | None |
 | `dal-api` | Persistence and outbound capability contracts: `ScanJobRepository`, `VulnerabilityRepository`, `VulnerabilityScannerPort`, `ScanResultPublisher`, `ScanRequestSink` | `infra` |
 | `dal-jpa` | Relational adapter for scan jobs and vulnerabilities | `dal-api`, `infra` |
-| `dal-clair` | Scanner adapters: real Clair v4 client and offline stub | `dal-api`, `infra` |
+| `dal-trivy` | Scanner adapters: Trivy engine runner and offline stub | `dal-api`, `infra` |
 | `dal-messaging` | Kafka adapter: scan request consumer and result publisher | `dal-api`, `infra` |
 | `service-api` | Published module facade: `ScanService` | `infra` |
 | `service-impl` | Business rules, scan lifecycle and retries | `service-api`, `dal-api` |
@@ -42,6 +42,32 @@ adapter never depends on the business implementation.
 
 ## Build and run
 
+Prerequisites: JDK 21, Maven, Docker (for PostgreSQL), Node 20+ (for the frontend).
+
+### 1. Database (PostgreSQL)
+
+```bash
+docker start devguard-postgres   # already created; or first time:
+docker run -d --name devguard-postgres --restart unless-stopped \
+  -e POSTGRES_USER=devguard -e POSTGRES_PASSWORD=devguard \
+  -e POSTGRES_DB=devguard -p 5432:5432 \
+  -v devguard-pgdata:/var/lib/postgresql/data postgres:16-alpine
+```
+
+Schema (`scan_jobs`, `scan_vulnerabilities`) is auto-created by Hibernate on
+first start. Connection settings live in `application.properties`; an offline
+fallback profile keeps H2 for quick demos:
+
+```bash
+java -jar app/target/devguard-module-d-app-1.0.0-SNAPSHOT.jar \
+  --spring.profiles.active=h2
+```
+
+Tests always run on H2 (see `app/src/test/resources/application.properties`),
+so `mvn clean verify` needs no database.
+
+### 2. Backend
+
 ```bash
 mvn clean verify
 java -jar app/target/devguard-module-d-app-1.0.0-SNAPSHOT.jar
@@ -49,7 +75,23 @@ java -jar app/target/devguard-module-d-app-1.0.0-SNAPSHOT.jar
 
 - REST API: `http://localhost:8080/api/scans`
 - OpenAPI UI: `http://localhost:8080/api/swagger-ui.html`
-- H2 console: `http://localhost:8080/api/h2-console` (development only)
+- H2 console: `http://localhost:8080/api/h2-console` (only with the `h2` profile)
+
+### 3. Frontend (React + Vite)
+
+The dashboard in `../frontend/` (sibling of this module) talks to the backend
+through a dev proxy (`/api` → `http://localhost:8080`, see `vite.config.ts`):
+
+```bash
+cd ../frontend
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # production bundle in frontend/dist
+```
+
+Features: submit a scan, live scan list (auto-refresh), status/attempts,
+severity stat cards, vulnerability table with severity filter and expandable
+CVE details, backend connection indicator.
 
 ### REST API
 
@@ -66,25 +108,26 @@ java -jar app/target/devguard-module-d-app-1.0.0-SNAPSHOT.jar
 
 | Property | Values | Effect |
 |---|---|---|
-| `devguard.scanner.mode` | `stub` (default) | Offline deterministic scanner; no Clair needed |
-| | `clair` | Real Clair v4 client (`devguard.clair.base-url`, default `http://localhost:6060`) |
+| `devguard.scanner.mode` | `trivy` (default) | Real Trivy engine (`devguard.trivy.binary`, default `trivy` on PATH) |
+| | `stub` | Offline deterministic scanner; no Trivy needed (forced in tests) |
 
 The stub produces the specification example for `nginx` (2 critical, 3 high,
 5 medium) and can simulate outages with `devguard.scanner.stub.fail-attempts`
 to exercise the retry workflow.
 
-The real adapter resolves the image against its registry (manifest digest and
-layer blobs, Docker Hub anonymous token flow), then calls the Clair v4 API:
-`POST /indexer/api/v1/index_report` followed by
-`GET /matcher/api/v1/vulnerability_report/{digest}`. Remote calls are guarded
-by the Resilience4j `clairScanner` circuit breaker.
+The real adapter runs `trivy image --format json <image>:<tag>` as a local
+process: Trivy reads the image straight from the Docker daemon (or pulls it
+when absent) - no image export, upload or registry resolution - and its JSON
+report is mapped onto CVE id, severity, affected package, fixed version,
+description and advisory link. The call is guarded by the Resilience4j
+`trivyScanner` circuit breaker; non-zero exits, timeouts and unparsable
+output surface as `ScannerException` and feed the retry workflow.
 
-To run against a local Clair (for example with the compose file of the Clair
-documentation):
+To scan with the real engine (install Trivy first: https://trivy.dev):
 
 ```bash
 java -jar app/target/devguard-module-d-app-1.0.0-SNAPSHOT.jar \
-  --devguard.scanner.mode=clair --devguard.clair.base-url=http://localhost:6060
+  --devguard.scanner.mode=trivy
 ```
 
 ## Kafka integration (optional)
@@ -126,8 +169,10 @@ even when critical vulnerabilities are found.
 - `ScanRetryTest` - retry then success, and retry exhaustion.
 - `ScanWorkflowTest` (service-impl) - lifecycle, retries, defaults, queries
   with in-memory adapters.
-- `StubVulnerabilityScannerAdapterTest` (dal-clair) - stub determinism and
+- `StubVulnerabilityScannerAdapterTest` (dal-trivy) - stub determinism and
   failure simulation.
+- `TrivyScannerAdapterTest` (dal-trivy) - Trivy JSON report mapping, error
+  handling for missing binary and unparsable output.
 
 Run everything with `mvn clean verify`.
 

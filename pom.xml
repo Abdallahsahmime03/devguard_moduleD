@@ -13,9 +13,9 @@
 
     <properties>
         <!-- Java Configuration -->
-        <java.version>17</java.version>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <java.version>21</java.version>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- Spring Boot -->
@@ -43,7 +43,7 @@
         <module>infra</module>
         <module>dal-api</module>
         <module>dal-jpa</module>
-        <module>dal-clair</module>
+        <module>dal-trivy</module>
         <module>dal-mongodb</module>
         <module>dal-messaging</module>
         <module>service-api</module>
@@ -100,7 +100,7 @@
             </dependency>
             <dependency>
                 <groupId>net.devguard</groupId>
-                <artifactId>devguard-module-d-dal-clair</artifactId>
+                <artifactId>devguard-module-d-dal-trivy</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

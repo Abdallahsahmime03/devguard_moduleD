@@ -20,7 +20,7 @@ public class ScanReport {
     private String imageName;
     private String imageTag;
 
-    /** Which scanner produced the report, e.g. {@code clair} or {@code stub}. */
+    /** Which scanner produced the report, e.g. {@code trivy} or {@code stub}. */
     private String scanner;
 
     private LocalDateTime scannedAt;

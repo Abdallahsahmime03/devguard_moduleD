@@ -13,7 +13,7 @@ import java.util.Optional;
  * Published facade of Module D - Container Security and Vulnerability Scanning.
  *
  * Responsible for receiving scan requests, executing them through the
- * scanner (Clair), keeping the attempt lifecycle and exposing the stored
+ * scanner (Trivy), keeping the attempt lifecycle and exposing the stored
  * results with their severity classification.
  */
 public interface ScanService {

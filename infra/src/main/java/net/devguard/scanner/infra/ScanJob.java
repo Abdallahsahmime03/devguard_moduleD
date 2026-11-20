@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  * A scan execution requested for one Docker image.
  *
  * Module D receives scan requests (REST or messaging), executes them through
- * the scanner port (Clair) and keeps track of the attempt lifecycle:
+ * the scanner port (Trivy) and keeps track of the attempt lifecycle:
  * PENDING -> RUNNING -> COMPLETED | FAILED, with automatic retries on failure.
  */
 @Data

@@ -3,8 +3,8 @@ package net.devguard.scanner.infra;
 /**
  * Severity levels of a detected vulnerability, as required by Module D.
  *
- * Clair reports a normalized severity which is mapped onto this enum:
- * Critical -> CRITICAL, High -> HIGH, Medium -> MEDIUM, Low/Negligible -> LOW,
+ * Trivy reports a normalized severity which is mapped onto this enum:
+ * CRITICAL -> CRITICAL, HIGH -> HIGH, MEDIUM -> MEDIUM, LOW -> LOW,
  * anything else (including Unknown) -> UNKNOWN.
  */
 public enum Severity {

@@ -13,7 +13,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
  * <ul>
  *   <li>infra: domain model and DTOs,</li>
  *   <li>dal-api: persistence and outbound capability contracts,</li>
- *   <li>dal-jpa: relational adapter, dal-clair: scanner adapters (Clair /
+ *   <li>dal-jpa: relational adapter, dal-trivy: scanner adapters (Trivy /
  *       stub), dal-messaging: optional Kafka adapter,</li>
  *   <li>service-api / service-impl: published facade and business rules,</li>
  *   <li>ws-rest: inbound REST transport.</li>

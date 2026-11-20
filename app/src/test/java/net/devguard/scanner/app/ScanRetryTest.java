@@ -55,7 +55,7 @@ class ScanRetryTest {
         assertEquals(ScanStatus.FAILED, stored.getStatus());
         assertEquals(1, stored.getAttempts());
         assertNotNull(stored.getErrorMessage());
-        assertTrue(stored.getErrorMessage().contains("Simulated Clair outage"));
+        assertTrue(stored.getErrorMessage().contains("Simulated scanner outage"));
         assertEquals(0, scanService.listVulnerabilities(job.getId(), null).size());
     }
 }

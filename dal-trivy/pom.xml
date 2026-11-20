@@ -9,9 +9,9 @@
         <version>1.0.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>devguard-module-d-dal-clair</artifactId>
-    <name>DevGuard Module D :: DAL Clair</name>
-    <description>Swappable scanner adapters: real Clair v4 client and offline stub</description>
+    <artifactId>devguard-module-d-dal-trivy</artifactId>
+    <name>DevGuard Module D :: DAL Trivy</name>
+    <description>Swappable scanner adapters: real Trivy engine runner and offline stub</description>
 
     <dependencies>
         <!-- Outbound capability contract (VulnerabilityScannerPort) -->
@@ -20,37 +20,25 @@
             <artifactId>devguard-module-d-dal-api</artifactId>
         </dependency>
 
-        <!-- RestClient for the Clair and registry HTTP APIs -->
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-web</artifactId>
-        </dependency>
-
-        <!-- Spring annotations (@Component, @Value, @PostConstruct) -->
+        <!-- Spring annotations (@Component, @Value) -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-context</artifactId>
         </dependency>
 
-        <!-- @PostConstruct lifecycle callback -->
-        <dependency>
-            <groupId>jakarta.annotation</groupId>
-            <artifactId>jakarta.annotation-api</artifactId>
-        </dependency>
-
-        <!-- @ConditionalOnProperty to select stub vs clair adapter -->
+        <!-- @ConditionalOnProperty to select stub vs trivy adapter -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
         </dependency>
 
-        <!-- JSON mapping of Clair and registry responses -->
+        <!-- JSON mapping of the Trivy report output -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
-        <!-- @CircuitBreaker around the remote Clair calls -->
+        <!-- @CircuitBreaker around the Trivy engine calls -->
         <dependency>
             <groupId>io.github.resilience4j</groupId>
             <artifactId>resilience4j-annotations</artifactId>

@@ -33,10 +33,10 @@
             <artifactId>devguard-module-d-dal-jpa</artifactId>
         </dependency>
 
-        <!-- Scanner adapters: Clair client and offline stub (selected by property) -->
+        <!-- Scanner adapters: Trivy engine and offline stub (selected by property) -->
         <dependency>
             <groupId>net.devguard</groupId>
-            <artifactId>devguard-module-d-dal-clair</artifactId>
+            <artifactId>devguard-module-d-dal-trivy</artifactId>
         </dependency>
 
         <!-- Kafka adapter: result publisher and scan request consumer (off by default) -->
@@ -103,14 +103,12 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- PostgreSQL (uncomment if needed) -->
-        <!--
+        <!-- PostgreSQL (default database, see application.properties) -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
-        -->
 
         <!-- Lombok -->
         <dependency>

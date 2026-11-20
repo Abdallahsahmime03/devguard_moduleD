@@ -19,8 +19,7 @@ import lombok.NoArgsConstructor;
 @Builder
 public class SubmitScanRequest {
 
-    /** Identifier of the owning project (owned by Module A). */
-    @NotBlank(message = "Project id is required")
+    /** Identifier of the owning project (owned by Module A). Optional: defaults to "default". */
     private String projectId;
 
     @NotBlank(message = "Image name is required")
