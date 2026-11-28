@@ -41,10 +41,12 @@ class ScanWorkflowTest {
     }
 
     private ScanService newService(FakeScanner scanner) {
-        ScanResultWriter writer = new ScanResultWriter(scanJobs, vulnerabilities);
-        ScanRunner runner = new ScanRunner(scanJobs, vulnerabilities, scanner, writer, List.of());
+        ScanJobCrudService jobCrud = new ScanJobCrudService(scanJobs);
+        VulnerabilityCrudService vulnerabilityCrud = new VulnerabilityCrudService(vulnerabilities);
+        ScanResultWriter writer = new ScanResultWriter(jobCrud, vulnerabilityCrud);
+        ScanRunner runner = new ScanRunner(jobCrud, vulnerabilityCrud, scanner, writer, List.of());
         setAsync(runner, false);
-        return new ScanServiceImpl(scanJobs, vulnerabilities, runner);
+        return new ScanServiceImpl(jobCrud, vulnerabilityCrud, runner);
     }
 
     @Test
@@ -242,20 +244,7 @@ class ScanWorkflowTest {
         }
 
         private ScanJob copy(ScanJob source) {
-            return ScanJob.builder()
-                    .id(source.getId())
-                    .projectId(source.getProjectId())
-                    .imageName(source.getImageName())
-                    .imageTag(source.getImageTag())
-                    .status(source.getStatus())
-                    .attempts(source.getAttempts())
-                    .maxRetries(source.getMaxRetries())
-                    .errorMessage(source.getErrorMessage())
-                    .createdAt(source.getCreatedAt())
-                    .startedAt(source.getStartedAt())
-                    .completedAt(source.getCompletedAt())
-                    .updatedAt(source.getUpdatedAt())
-                    .build();
+            return source.toBuilder().build();
         }
     }
 

@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 /**
  * Request accepted by Module D to scan one Docker image.
@@ -31,4 +32,18 @@ public class SubmitScanRequest {
     /** New attempts allowed after a technical failure. Defaults to 1. */
     @Min(0)
     private Integer maxRetries;
+
+    /**
+     * AUTO (default: local daemon first, then registry) or REGISTRY (always pull
+     * from the registry, e.g. {@code ghcr.io/org/app}). Archives are uploaded
+     * through {@code POST /scans/archive} instead.
+     */
+    private ImageSource imageSource;
+
+    /** Optional private-registry user (REGISTRY only). Never stored. */
+    private String registryUsername;
+
+    /** Optional private-registry password or token (REGISTRY only). Never stored or logged. */
+    @ToString.Exclude
+    private String registryPassword;
 }

@@ -1,8 +1,6 @@
 package net.devguard.scanner.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import net.devguard.scanner.dal.api.ScanJobRepository;
-import net.devguard.scanner.dal.api.VulnerabilityRepository;
 import net.devguard.scanner.infra.DetectedVulnerability;
 import net.devguard.scanner.infra.ScanJob;
 import net.devguard.scanner.infra.ScanReport;
@@ -29,8 +27,8 @@ public class ScanResultWriter {
 
     private static final int MAX_ERROR_LENGTH = 2000;
 
-    private final ScanJobRepository scanJobs;
-    private final VulnerabilityRepository vulnerabilities;
+    private final ScanJobCrudService scanJobs;
+    private final VulnerabilityCrudService vulnerabilities;
 
     /**
      * PENDING -> RUNNING and increments the attempt counter.
@@ -78,15 +76,27 @@ public class ScanResultWriter {
                     .description(detected.getDescription())
                     .link(detected.getLink())
                     .distribution(detected.getDistribution())
+                    .layerOrSource(detected.getLayerOrSource())
                     .build());
         }
         vulnerabilities.saveAll(stored);
 
         LocalDateTime now = LocalDateTime.now();
         job.setStatus(ScanStatus.COMPLETED);
+        job.setScannerVersion(report.getScannerVersion());
         job.setErrorMessage(null);
         job.setCompletedAt(now);
         job.setUpdatedAt(now);
+        return scanJobs.save(job);
+    }
+
+    /** Records where the downloaded archive of a Module A scan run was stored. */
+    @Transactional
+    public ScanJob attachArchive(Long scanId, String archivePath) {
+        ScanJob job = scanJobs.findById(scanId)
+                .orElseThrow(() -> new IllegalArgumentException("Scan not found with id: " + scanId));
+        job.setArchivePath(archivePath);
+        job.setUpdatedAt(LocalDateTime.now());
         return scanJobs.save(job);
     }
 

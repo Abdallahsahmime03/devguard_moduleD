@@ -23,6 +23,9 @@ public class ScanReport {
     /** Which scanner produced the report, e.g. {@code trivy} or {@code stub}. */
     private String scanner;
 
+    /** Scanner name and version, e.g. {@code Trivy 0.76.2}. */
+    private String scannerVersion;
+
     private LocalDateTime scannedAt;
 
     private List<DetectedVulnerability> vulnerabilities;

@@ -29,4 +29,12 @@ public interface ScanJobRepository {
     boolean existsById(Long id);
 
     long count();
+
+    /** The job executing Module A's {@code (scanRunId, attempt)}, if already received. */
+    default Optional<ScanJob> findByExternalRun(Long externalRunId, Integer externalAttempt) {
+        return findAll().stream()
+                .filter(j -> externalRunId != null && externalRunId.equals(j.getExternalRunId())
+                        && externalAttempt != null && externalAttempt.equals(j.getExternalAttempt()))
+                .findFirst();
+    }
 }

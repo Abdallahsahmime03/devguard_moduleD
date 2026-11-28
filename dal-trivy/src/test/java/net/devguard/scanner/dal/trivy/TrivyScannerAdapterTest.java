@@ -2,6 +2,8 @@ package net.devguard.scanner.dal.trivy;
 
 import net.devguard.scanner.dal.api.ScannerException;
 import net.devguard.scanner.infra.DetectedVulnerability;
+import net.devguard.scanner.infra.ImageSource;
+import net.devguard.scanner.infra.ScanTarget;
 import net.devguard.scanner.infra.Severity;
 import org.junit.jupiter.api.Test;
 
@@ -19,6 +21,92 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * output of the engine.
  */
 class TrivyScannerAdapterTest {
+
+    @Test
+    void commandScansVulnerabilitiesOnlyWithTheConfiguredTimeout() throws Exception {
+        TrivyScannerAdapter adapter = new TrivyScannerAdapter();
+        Field binary = TrivyScannerAdapter.class.getDeclaredField("binary");
+        binary.setAccessible(true);
+        binary.set(adapter, "trivy");
+        Field timeout = TrivyScannerAdapter.class.getDeclaredField("timeoutSeconds");
+        timeout.setAccessible(true);
+        timeout.set(adapter, 600L);
+
+        List<String> base = List.of("trivy", "image", "--format", "json", "--scanners", "vuln",
+                "--timeout", "600s", "--quiet", "--no-progress");
+
+        assertEquals(concat(base, "nginx:1.24"),
+                adapter.buildCommand(ScanTarget.builder().imageName("nginx").imageTag("1.24").build()));
+
+        assertEquals(concat(base, "--image-src", "remote", "ghcr.io/acme/app:2.0"),
+                adapter.buildCommand(ScanTarget.builder().imageName("ghcr.io/acme/app").imageTag("2.0")
+                        .source(ImageSource.REGISTRY).build()));
+
+        assertEquals(concat(base, "--input", "/data/app.tar"),
+                adapter.buildCommand(ScanTarget.builder().imageName("app").imageTag("latest")
+                        .source(ImageSource.ARCHIVE).archivePath("/data/app.tar").build()));
+    }
+
+    @Test
+    void registryCredentialsGoToTheEnvironmentNeverToTheCommandLine() throws Exception {
+        TrivyScannerAdapter adapter = new TrivyScannerAdapter();
+        Field binary = TrivyScannerAdapter.class.getDeclaredField("binary");
+        binary.setAccessible(true);
+        binary.set(adapter, "trivy");
+
+        ScanTarget privateImage = ScanTarget.builder().imageName("ghcr.io/acme/app").imageTag("2.0")
+                .source(ImageSource.REGISTRY).registryUsername("bot").registryPassword("s3cret").build();
+
+        assertEquals(java.util.Map.of("TRIVY_USERNAME", "bot", "TRIVY_PASSWORD", "s3cret"),
+                TrivyScannerAdapter.credentialEnvironment(privateImage));
+        assertTrue(adapter.buildCommand(privateImage).stream().noneMatch(a -> a.contains("s3cret")));
+        assertTrue(!privateImage.toString().contains("s3cret"));
+        assertTrue(TrivyScannerAdapter.credentialEnvironment(
+                ScanTarget.builder().imageName("nginx").imageTag("1").registryUsername("bot")
+                        .registryPassword("x").build()).isEmpty());
+    }
+
+    private static List<String> concat(List<String> base, String... extra) {
+        List<String> all = new java.util.ArrayList<>(base);
+        all.addAll(List.of(extra));
+        return all;
+    }
+
+    @Test
+    void layerAndScannerVersionAreMappedForTheAnalysisContract() throws Exception {
+        String json = """
+                {
+                  "SchemaVersion": 2,
+                  "Trivy": {"Version": "0.76.2"},
+                  "Results": [
+                    {
+                      "Target": "postgres:16-alpine (alpine 3.24.4)",
+                      "Type": "alpine",
+                      "Vulnerabilities": [
+                        {
+                          "VulnerabilityID": "CVE-2025-0001",
+                          "PkgName": "libcrypto3",
+                          "Severity": "HIGH",
+                          "Layer": {"Digest": "sha256:881fc9", "DiffID": "sha256:75f1d9"}
+                        },
+                        {
+                          "VulnerabilityID": "CVE-2025-0002",
+                          "PkgName": "busybox",
+                          "Severity": "LOW"
+                        }
+                      ]
+                    }
+                  ]
+                }
+                """;
+
+        List<DetectedVulnerability> found = TrivyScannerAdapter.parseReport(json);
+        assertEquals("layer:sha256:75f1d9", found.get(0).getLayerOrSource());
+        assertEquals("source:postgres:16-alpine (alpine 3.24.4)", found.get(1).getLayerOrSource());
+
+        assertEquals("Trivy 0.76.2", TrivyScannerAdapter.parseScannerVersion(json));
+        assertEquals("Trivy", TrivyScannerAdapter.parseScannerVersion("{}"));
+    }
 
     @Test
     void trivyJsonReportIsMappedOntoVulnerabilities() throws Exception {

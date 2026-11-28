@@ -2,8 +2,7 @@ package net.devguard.scanner.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import net.devguard.scanner.dal.api.ScanJobRepository;
-import net.devguard.scanner.dal.api.VulnerabilityRepository;
+import net.devguard.scanner.infra.ImageSource;
 import net.devguard.scanner.infra.ScanJob;
 import net.devguard.scanner.infra.ScanStatus;
 import net.devguard.scanner.infra.ScanSummary;
@@ -33,8 +32,8 @@ public class ScanServiceImpl implements ScanService {
     private static final int DEFAULT_MAX_RETRIES = 1;
     private static final int MAX_MAX_RETRIES = 10;
 
-    private final ScanJobRepository scanJobs;
-    private final VulnerabilityRepository vulnerabilities;
+    private final ScanJobCrudService scanJobs;
+    private final VulnerabilityCrudService vulnerabilities;
     private final ScanRunner scanRunner;
 
     @Override
@@ -49,11 +48,17 @@ public class ScanServiceImpl implements ScanService {
         int maxRetries = request.getMaxRetries() == null
                 ? DEFAULT_MAX_RETRIES : Math.min(Math.max(request.getMaxRetries(), 0), MAX_MAX_RETRIES);
 
+        ImageSource source = request.getImageSource() == null ? ImageSource.AUTO : request.getImageSource();
+        if (source == ImageSource.ARCHIVE) {
+            throw new IllegalArgumentException("Archive scans are submitted by uploading the file to /scans/archive");
+        }
+
         LocalDateTime now = LocalDateTime.now();
         ScanJob job = ScanJob.builder()
                 .projectId(projectId)
                 .imageName(request.getImageName().trim())
                 .imageTag(imageTag)
+                .imageSource(source)
                 .status(ScanStatus.PENDING)
                 .attempts(0)
                 .maxRetries(maxRetries)
@@ -62,12 +67,16 @@ public class ScanServiceImpl implements ScanService {
                 .build();
 
         ScanJob created = scanJobs.save(job);
-        log.info("Scan request accepted: id={}, image={}, maxRetries={}",
-                created.getId(), created.getImageReference(), maxRetries);
+        log.info("Scan request accepted: id={}, image={}, source={}, maxRetries={}",
+                created.getId(), created.getImageReference(), source, maxRetries);
 
         // Execution is out of the request thread when async is enabled; the
         // job is already committed because save() completed on its own.
-        scanRunner.schedule(created.getId());
+        if (source == ImageSource.REGISTRY) {
+            scanRunner.schedule(created.getId(), request.getRegistryUsername(), request.getRegistryPassword());
+        } else {
+            scanRunner.schedule(created.getId());
+        }
         return created;
     }
 

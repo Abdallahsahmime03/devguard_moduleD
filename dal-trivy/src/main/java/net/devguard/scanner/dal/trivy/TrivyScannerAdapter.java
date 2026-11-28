@@ -8,7 +8,9 @@ import lombok.extern.slf4j.Slf4j;
 import net.devguard.scanner.dal.api.ScannerException;
 import net.devguard.scanner.dal.api.VulnerabilityScannerPort;
 import net.devguard.scanner.infra.DetectedVulnerability;
+import net.devguard.scanner.infra.ImageSource;
 import net.devguard.scanner.infra.ScanReport;
+import net.devguard.scanner.infra.ScanTarget;
 import net.devguard.scanner.infra.Severity;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -21,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -58,22 +61,43 @@ public class TrivyScannerAdapter implements VulnerabilityScannerPort {
     @Override
     @CircuitBreaker(name = "trivyScanner")
     public ScanReport scan(String imageName, String imageTag) throws ScannerException {
-        String reference = imageName + ":" + imageTag;
+        return scan(ScanTarget.builder().imageName(imageName).imageTag(imageTag).build());
+    }
+
+    /**
+     * Runs the engine against the image's source:
+     * <ul>
+     *   <li>AUTO - {@code trivy image <ref>}: local Docker daemon first, then registry;</li>
+     *   <li>REGISTRY - {@code trivy image --image-src remote <ref>}: always pulled from the
+     *       registry, with optional credentials passed as TRIVY_USERNAME / TRIVY_PASSWORD
+     *       environment variables (never on the command line);</li>
+     *   <li>ARCHIVE - {@code trivy image --input <file.tar>}: the uploaded docker save archive.</li>
+     * </ul>
+     */
+    @Override
+    @CircuitBreaker(name = "trivyScanner")
+    public ScanReport scan(ScanTarget target) throws ScannerException {
+        String imageName = target.getImageName();
+        String imageTag = target.getImageTag();
+        String reference = target.getSource() == ImageSource.ARCHIVE
+                ? target.getReference() + " (archive)"
+                : target.getReference();
+        if (target.getSource() == ImageSource.ARCHIVE
+                && (target.getArchivePath() == null || !Files.isRegularFile(Path.of(target.getArchivePath())))) {
+            throw new ScannerException("Image archive is missing for " + reference
+                    + ": " + target.getArchivePath());
+        }
         Path stdoutFile = null;
         Path stderrFile = null;
         try {
             stdoutFile = Files.createTempFile("devguard-trivy-", ".json");
             stderrFile = Files.createTempFile("devguard-trivy-", ".log");
 
-            Process process = new ProcessBuilder(
-                    binary, "image",
-                    "--format", "json",
-                    "--quiet",
-                    "--no-progress",
-                    reference)
+            ProcessBuilder builder = new ProcessBuilder(buildCommand(target))
                     .redirectOutput(stdoutFile.toFile())
-                    .redirectError(stderrFile.toFile())
-                    .start();
+                    .redirectError(stderrFile.toFile());
+            builder.environment().putAll(credentialEnvironment(target));
+            Process process = builder.start();
 
             if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
                 process.destroyForcibly();
@@ -87,12 +111,14 @@ public class TrivyScannerAdapter implements VulnerabilityScannerPort {
                         + " for " + reference + ": " + abbreviate(stderr));
             }
 
-            List<DetectedVulnerability> found = parseReport(Files.readString(stdoutFile));
+            String json = Files.readString(stdoutFile);
+            List<DetectedVulnerability> found = parseReport(json);
             log.info("Trivy scanned {} - {} vulnerabilities", reference, found.size());
             return ScanReport.builder()
                     .imageName(imageName)
                     .imageTag(imageTag)
                     .scanner("trivy")
+                    .scannerVersion(parseScannerVersion(json))
                     .scannedAt(LocalDateTime.now())
                     .vulnerabilities(found)
                     .build();
@@ -106,6 +132,49 @@ public class TrivyScannerAdapter implements VulnerabilityScannerPort {
             deleteQuietly(stdoutFile);
             deleteQuietly(stderrFile);
         }
+    }
+
+    /**
+     * Engine command line. Package-private for tests.
+     * <ul>
+     *   <li>{@code --scanners vuln}: Trivy also runs secret scanning by default,
+     *       which slows every scan and whose results this module ignores;</li>
+     *   <li>{@code --timeout}: Trivy's own analysis timeout defaults to 5 minutes,
+     *       shorter than {@code devguard.trivy.timeout-seconds}; aligning both
+     *       stops large first-time scans from failing early.</li>
+     * </ul>
+     */
+    List<String> buildCommand(ScanTarget target) {
+        List<String> command = new ArrayList<>(List.of(
+                binary, "image",
+                "--format", "json",
+                "--scanners", "vuln",
+                "--timeout", timeoutSeconds + "s",
+                "--quiet",
+                "--no-progress"));
+        switch (target.getSource() == null ? ImageSource.AUTO : target.getSource()) {
+            case ARCHIVE -> {
+                command.add("--input");
+                command.add(target.getArchivePath());
+            }
+            case REGISTRY -> {
+                command.add("--image-src");
+                command.add("remote");
+                command.add(target.getReference());
+            }
+            default -> command.add(target.getReference());
+        }
+        return command;
+    }
+
+    /** Private-registry credentials for the engine process only (REGISTRY scans). */
+    static Map<String, String> credentialEnvironment(ScanTarget target) {
+        if (target.getSource() != ImageSource.REGISTRY || !target.hasCredentials()) {
+            return Map.of();
+        }
+        return Map.of(
+                "TRIVY_USERNAME", target.getRegistryUsername(),
+                "TRIVY_PASSWORD", target.getRegistryPassword());
     }
 
     /**
@@ -154,10 +223,44 @@ public class TrivyScannerAdapter implements VulnerabilityScannerPort {
                                 v.path("PrimaryURL").asText(""),
                                 firstReference(v.path("References"))))
                         .distribution(type.isBlank() ? target : type)
+                        .layerOrSource(layerOrSource(v.path("Layer"), target))
                         .build());
             }
         }
         return found;
+    }
+
+    /**
+     * Scanner identity for the contract's {@code scannerVersion}: Trivy prints
+     * its own version in the report ({@code "Trivy": {"Version": "0.76.2"}}).
+     */
+    static String parseScannerVersion(String json) {
+        if (json == null || json.isBlank()) {
+            return "Trivy";
+        }
+        try {
+            String version = MAPPER.readTree(json).path("Trivy").path("Version").asText("");
+            return version.isBlank() ? "Trivy" : "Trivy " + version;
+        } catch (JsonProcessingException e) {
+            return "Trivy";
+        }
+    }
+
+    /**
+     * Layer the vulnerable package comes from: {@code layer:<diffID>} (e.g.
+     * {@code layer:sha256:75f1...}), falling back to the layer digest, then to
+     * the scanned target ({@code source:<target>}).
+     */
+    private static String layerOrSource(JsonNode layer, String target) {
+        String diffId = layer.path("DiffID").asText("");
+        if (!diffId.isBlank()) {
+            return "layer:" + diffId;
+        }
+        String digest = layer.path("Digest").asText("");
+        if (!digest.isBlank()) {
+            return "layer:" + digest;
+        }
+        return target == null || target.isBlank() ? null : "source:" + target;
     }
 
     /** Trivy reports CRITICAL/HIGH/MEDIUM/LOW/UNKNOWN; anything else maps to UNKNOWN. */
@@ -201,7 +304,13 @@ public class TrivyScannerAdapter implements VulnerabilityScannerPort {
             return "";
         }
         String trimmed = text.trim();
-        return trimmed.length() <= 300 ? trimmed : trimmed.substring(0, 300) + "...";
+        int fatal = trimmed.lastIndexOf("FATAL");
+        if (fatal >= 0) {
+            trimmed = trimmed.substring(fatal);
+        }
+        return trimmed.length() <= 600
+                ? trimmed
+                : trimmed.substring(0, 150) + " ... " + trimmed.substring(trimmed.length() - 440);
     }
 
     private static void deleteQuietly(Path file) {

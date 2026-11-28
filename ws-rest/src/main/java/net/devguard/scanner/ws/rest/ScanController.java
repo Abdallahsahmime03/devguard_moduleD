@@ -10,9 +10,10 @@ import net.devguard.scanner.infra.ScanSummary;
 import net.devguard.scanner.infra.Severity;
 import net.devguard.scanner.infra.SubmitScanRequest;
 import net.devguard.scanner.infra.Vulnerability;
-import net.devguard.scanner.service.api.ScanService;
+import net.devguard.scanner.service.api.ScanModule;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * REST transport of Module D.
@@ -37,7 +39,7 @@ import java.util.List;
 @Tag(name = "Scan API", description = "Container security and vulnerability scanning (Module D)")
 public class ScanController {
 
-    private final ScanService scanService;
+    private final ScanModule scanService;
 
     @PostMapping
     @Operation(summary = "Submit a Docker image scan request")
@@ -87,5 +89,11 @@ public class ScanController {
     @Operation(summary = "Get the total number of scans")
     public ResponseEntity<Long> count() {
         return ResponseEntity.ok(scanService.count());
+    }
+
+    /** Business validation errors (e.g. an unsupported image source) are client errors. */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
     }
 }

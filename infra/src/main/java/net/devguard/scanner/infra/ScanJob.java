@@ -20,7 +20,7 @@ import java.time.LocalDateTime;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
+@Builder(toBuilder = true)
 public class ScanJob {
 
     private Long id;
@@ -46,8 +46,32 @@ public class ScanJob {
     @Min(0)
     private Integer maxRetries;
 
+    /** Where the image is read from (local daemon, registry or uploaded archive). */
+    private ImageSource imageSource;
+
+    /** Local path of the uploaded archive while it waits to be scanned (ARCHIVE only). */
+    private String archivePath;
+
+    /** Module A scan run this job executes (null for scans started through REST). */
+    private Long externalRunId;
+
+    /** Module A attempt number; (externalRunId, externalAttempt) is unique. */
+    private Integer externalAttempt;
+
+    /** Module A image id, used to download the archive. */
+    private Long externalImageId;
+
+    /** Expected SHA-256 of the downloaded archive. */
+    private String artifactDigest;
+
+    /** Original archive file name announced by Module A. */
+    private String artifactFileName;
+
     /** Last technical error, kept for diagnostics. */
     private String errorMessage;
+
+    /** Scanner name and version that produced the stored results, e.g. Trivy 0.76.2. */
+    private String scannerVersion;
 
     private LocalDateTime createdAt;
     private LocalDateTime startedAt;

@@ -49,6 +49,30 @@ public class ScanJobJpaEntity {
     @Column(name = "error_message", length = 2000)
     private String errorMessage;
 
+    @Column(name = "image_source", length = 20)
+    private String imageSource;
+
+    @Column(name = "archive_path", length = 1000)
+    private String archivePath;
+
+    @Column(name = "external_run_id")
+    private Long externalRunId;
+
+    @Column(name = "external_attempt")
+    private Integer externalAttempt;
+
+    @Column(name = "external_image_id")
+    private Long externalImageId;
+
+    @Column(name = "artifact_digest", length = 128)
+    private String artifactDigest;
+
+    @Column(name = "artifact_file_name", length = 255)
+    private String artifactFileName;
+
+    @Column(name = "scanner_version", length = 100)
+    private String scannerVersion;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

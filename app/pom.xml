@@ -39,6 +39,18 @@
             <artifactId>devguard-module-d-dal-trivy</artifactId>
         </dependency>
 
+        <!-- Uploaded image archives (docker save tarballs) on local disk -->
+        <dependency>
+            <groupId>net.devguard</groupId>
+            <artifactId>devguard-module-d-dal-filestore</artifactId>
+        </dependency>
+
+        <!-- HTTP client of Module A: downloads image archives (X-Scanner-Token) -->
+        <dependency>
+            <groupId>net.devguard</groupId>
+            <artifactId>devguard-module-d-dal-http</artifactId>
+        </dependency>
+
         <!-- Kafka adapter: result publisher and scan request consumer (off by default) -->
         <dependency>
             <groupId>net.devguard</groupId>

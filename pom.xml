@@ -44,6 +44,8 @@
         <module>dal-api</module>
         <module>dal-jpa</module>
         <module>dal-trivy</module>
+        <module>dal-filestore</module>
+        <module>dal-http</module>
         <module>dal-mongodb</module>
         <module>dal-messaging</module>
         <module>service-api</module>
@@ -101,6 +103,16 @@
             <dependency>
                 <groupId>net.devguard</groupId>
                 <artifactId>devguard-module-d-dal-trivy</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.devguard</groupId>
+                <artifactId>devguard-module-d-dal-filestore</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.devguard</groupId>
+                <artifactId>devguard-module-d-dal-http</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

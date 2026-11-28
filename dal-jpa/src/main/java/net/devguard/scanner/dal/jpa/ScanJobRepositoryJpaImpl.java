@@ -2,6 +2,7 @@ package net.devguard.scanner.dal.jpa;
 
 import lombok.RequiredArgsConstructor;
 import net.devguard.scanner.dal.api.ScanJobRepository;
+import net.devguard.scanner.infra.ImageSource;
 import net.devguard.scanner.infra.ScanJob;
 import net.devguard.scanner.infra.ScanStatus;
 import org.springframework.stereotype.Repository;
@@ -63,6 +64,12 @@ public class ScanJobRepositoryJpaImpl implements ScanJobRepository {
         return jpaRepository.count();
     }
 
+    @Override
+    public Optional<ScanJob> findByExternalRun(Long externalRunId, Integer externalAttempt) {
+        return jpaRepository.findFirstByExternalRunIdAndExternalAttempt(externalRunId, externalAttempt)
+                .map(this::toDomainEntity);
+    }
+
     private ScanJobJpaEntity toJpaEntity(ScanJob domain) {
         ScanJobJpaEntity jpa = new ScanJobJpaEntity();
         jpa.setId(domain.getId());
@@ -73,6 +80,14 @@ public class ScanJobRepositoryJpaImpl implements ScanJobRepository {
         jpa.setAttempts(domain.getAttempts());
         jpa.setMaxRetries(domain.getMaxRetries());
         jpa.setErrorMessage(domain.getErrorMessage());
+        jpa.setScannerVersion(domain.getScannerVersion());
+        jpa.setImageSource(domain.getImageSource() != null ? domain.getImageSource().name() : null);
+        jpa.setArchivePath(domain.getArchivePath());
+        jpa.setExternalRunId(domain.getExternalRunId());
+        jpa.setExternalAttempt(domain.getExternalAttempt());
+        jpa.setExternalImageId(domain.getExternalImageId());
+        jpa.setArtifactDigest(domain.getArtifactDigest());
+        jpa.setArtifactFileName(domain.getArtifactFileName());
         jpa.setCreatedAt(domain.getCreatedAt());
         jpa.setStartedAt(domain.getStartedAt());
         jpa.setCompletedAt(domain.getCompletedAt());
@@ -90,6 +105,14 @@ public class ScanJobRepositoryJpaImpl implements ScanJobRepository {
                 .attempts(jpa.getAttempts())
                 .maxRetries(jpa.getMaxRetries())
                 .errorMessage(jpa.getErrorMessage())
+                .scannerVersion(jpa.getScannerVersion())
+                .imageSource(jpa.getImageSource() != null ? ImageSource.valueOf(jpa.getImageSource()) : ImageSource.AUTO)
+                .archivePath(jpa.getArchivePath())
+                .externalRunId(jpa.getExternalRunId())
+                .externalAttempt(jpa.getExternalAttempt())
+                .externalImageId(jpa.getExternalImageId())
+                .artifactDigest(jpa.getArtifactDigest())
+                .artifactFileName(jpa.getArtifactFileName())
                 .createdAt(jpa.getCreatedAt())
                 .startedAt(jpa.getStartedAt())
                 .completedAt(jpa.getCompletedAt())
