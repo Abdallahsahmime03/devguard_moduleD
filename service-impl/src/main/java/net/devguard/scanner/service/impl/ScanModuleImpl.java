@@ -7,6 +7,7 @@ import net.devguard.scanner.infra.Severity;
 import net.devguard.scanner.infra.SubmitScanRequest;
 import net.devguard.scanner.infra.Vulnerability;
 import net.devguard.scanner.service.api.ArchiveScanService;
+import net.devguard.scanner.service.api.RunResultService;
 import net.devguard.scanner.service.api.ScanFacadeService;
 import net.devguard.scanner.service.api.ScanModule;
 import net.devguard.scanner.service.api.ScanService;
@@ -27,6 +28,7 @@ public class ScanModuleImpl implements ScanModule {
     private final ScanService scanService;
     private final ScanFacadeService resultService;
     private final ArchiveScanService archiveScanService;
+    private final RunResultService runResultService;
 
     @Override
     public ScanJob submitScan(SubmitScanRequest request) {
@@ -82,5 +84,20 @@ public class ScanModuleImpl implements ScanModule {
     @Override
     public List<ScanFacadeService.FindingDto> getFindings(String scanId) {
         return resultService.getFindings(scanId);
+    }
+
+    @Override
+    public List<RunResultService.RunSummary> listRuns() {
+        return runResultService.listRuns();
+    }
+
+    @Override
+    public Optional<RunResultService.RunSummary> getRun(long scanRunId) {
+        return runResultService.getRun(scanRunId);
+    }
+
+    @Override
+    public List<ScanFacadeService.FindingDto> getRunFindings(long scanRunId) {
+        return runResultService.getRunFindings(scanRunId);
     }
 }

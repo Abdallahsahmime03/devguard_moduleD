@@ -80,6 +80,10 @@ public class ScanFacadeServiceImpl implements ScanFacadeService {
     }
 
     private FindingDto toFinding(Vulnerability v) {
+        return findingOf(v);
+    }
+
+    static FindingDto findingOf(Vulnerability v) {
         return new FindingDto(
                 v.getCveId(),
                 v.getPackageName(),

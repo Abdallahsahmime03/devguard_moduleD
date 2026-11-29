@@ -164,7 +164,9 @@ public class ScanRunner {
 
     private void handleFailure(Long scanId, ScanJob job, Exception error) {
         boolean willRetry = job.getAttempts() <= (job.getMaxRetries() == null ? 0 : job.getMaxRetries());
-        String message = "Attempt " + job.getAttempts() + " failed: " + error.getMessage();
+        // Module A runs are numbered by Module A (each attempt is its own scan here).
+        int attemptNo = job.getExternalAttempt() != null ? job.getExternalAttempt() : job.getAttempts();
+        String message = "Attempt " + attemptNo + " failed: " + error.getMessage();
         ScanJob updated = writer.markFailed(scanId, message, willRetry);
 
         if (willRetry) {

@@ -56,4 +56,12 @@ public interface ScanModule {
     Optional<ScanFacadeService.ScanSummary> getScanSummary(String scanId);
 
     List<ScanFacadeService.FindingDto> getFindings(String scanId);
+
+    // ---- results by Module A run id ----------------------------------------
+
+    List<RunResultService.RunSummary> listRuns();
+
+    Optional<RunResultService.RunSummary> getRun(long scanRunId);
+
+    List<ScanFacadeService.FindingDto> getRunFindings(long scanRunId);
 }
