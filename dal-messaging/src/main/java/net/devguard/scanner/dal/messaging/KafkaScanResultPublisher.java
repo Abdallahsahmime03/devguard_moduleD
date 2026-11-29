@@ -19,10 +19,12 @@ import java.util.Map;
  * scan-results topic so that other modules (analysis tracking, AI advisor)
  * can react to completed scans.
  *
- * Enabled with {@code devguard.messaging.enabled=true}; absent otherwise.
+ * Legacy channel, off by default: Module A reads results from the progress
+ * events only (SCAN_MODULE_INTEGRATION.md section 5). Enable with
+ * {@code devguard.messaging.results-enabled=true}.
  */
 @Component
-@ConditionalOnProperty(name = "devguard.messaging.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "devguard.messaging.results-enabled", havingValue = "true")
 @RequiredArgsConstructor
 @Slf4j
 public class KafkaScanResultPublisher implements ScanResultPublisher {
